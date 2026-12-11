@@ -111,23 +111,31 @@
       }
     }
 
-    function adminLogout() {
-      sessionStorage.removeItem(ADMIN_SESSION_KEY);
-      renderAdmin();
-    }
-
-   // ຕັ້ງລະຫັດຫຼັກຂອງແອັດມິນໃຫ້ໃຊ້ໄດ້ຄືກັນທຸກເຄື່ອງ
-    const MASTER_ADMIN_USER = 'admin';
-    const MASTER_ADMIN_PASS = '123456'; // <-- ປ່ຽນເປັນລະຫັດຂອງເຈົ້າ
+   const MASTER_ADMIN_USER = 'admin';
+    const MASTER_ADMIN_PASS = '123456'; // <-- ປ່ຽນເປັນລະຫັດທີ່ເຈົ້າຕ້ອງການ
 
     function handleAdminLogin(e) {
       e.preventDefault();
-      const u = document.getElementById('admin-user').value.trim();
-      const p = document.getElementById('admin-pass').value.trim();
+      const userEl = document.getElementById('admin-user');
+      const passEl = document.getElementById('admin-pass');
+      const u = userEl ? userEl.value.trim() : '';
+      const p = passEl ? passEl.value.trim() : '';
 
-      const savedCreds = (state && state.adminCredentials) ? state.adminCredentials : {};
-      const validUser = (u === MASTER_ADMIN_USER) || (savedCreds.username && u === savedCreds.username);
-      const validPass = (p === MASTER_ADMIN_PASS) || (savedCreds.password && p === savedCreds.password);
+      let savedUser = '';
+      let savedPass = '';
+      try {
+        const raw = localStorage.getItem('cybertopup_lao_v3_data');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.adminCredentials) {
+            savedUser = parsed.adminCredentials.username || '';
+            savedPass = parsed.adminCredentials.password || '';
+          }
+        }
+      } catch (err) {}
+
+      const validUser = (u === MASTER_ADMIN_USER) || (savedUser && u === savedUser);
+      const validPass = (p === MASTER_ADMIN_PASS) || (savedPass && p === savedPass);
 
       if (validUser && validPass) {
         sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
