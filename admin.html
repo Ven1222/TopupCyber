@@ -116,41 +116,30 @@
       renderAdmin();
     }
 
-    function renderAdmin() {
-      const root = document.getElementById('admin-root');
-      if (!isAdminLoggedIn()) {
-        root.innerHTML = `
-          <div class="flex-1 flex items-center justify-center p-4">
-            <div class="glass rounded-3xl p-8 max-w-md w-full border border-rose-500/30 shadow-2xl">
-              <div class="text-center mb-6">
-                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-rose-500 to-indigo-600 flex items-center justify-center text-3xl mx-auto shadow-lg shadow-rose-500/30 mb-3">🛡️</div>
-                <h1 class="text-2xl font-extrabold text-white">Admin Portal</h1>
-                <p class="text-xs text-slate-400 mt-1">ລະບົບຈັດການຫຼັງບ້ານ CyberTopup LAO (ສະເພາະຜູ້ດູແລລະບົບ)</p>
-              </div>
-              <form onsubmit="handleAdminLogin(event)" class="space-y-4">
-                <div>
-                  <label class="block text-xs font-semibold text-slate-300 mb-1">ຊື່ຜູ້ໃຊ້ (Username)</label>
-                  <input type="text" id="admin-user" required placeholder="admin"
-                    class="w-full bg-cyber-900 border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-rose-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-300 mb-1">ລະຫັດຜ່ານ (Password)</label>
-                  <input type="password" id="admin-pass" required placeholder="•••"
-                    class="w-full bg-cyber-900 border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-rose-500" />
-                </div>
-                <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-rose-600 to-indigo-600 hover:opacity-95 text-white font-extrabold text-sm shadow-lg transition">
-                  ເຂົ້າສູ່ລະບົບຫຼັງບ້ານ
-                </button>
-              </form>
-              <div class="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
-                <span>ຄ່າເລີ່ມຕົ້ນ: <code class="text-rose-300">admin</code> / <code class="text-rose-300">123</code></span>
-                <a href="./index.html" class="text-cyan-400 hover:underline">← ກັບໄປໜ້າຮ້ານ</a>
-              </div>
-            </div>
-          </div>
-        `;
-        return;
+   // ຕັ້ງລະຫັດຫຼັກຂອງແອັດມິນໃຫ້ໃຊ້ໄດ້ຄືກັນທຸກເຄື່ອງ
+    const MASTER_ADMIN_USER = 'admin';
+    const MASTER_ADMIN_PASS = '123456'; // <-- ປ່ຽນເປັນລະຫັດຂອງເຈົ້າ
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('admin-user').value.trim();
+      const p = document.getElementById('admin-pass').value.trim();
+
+      const savedCreds = (state && state.adminCredentials) ? state.adminCredentials : {};
+      const validUser = (u === MASTER_ADMIN_USER) || (savedCreds.username && u === savedCreds.username);
+      const validPass = (p === MASTER_ADMIN_PASS) || (savedCreds.password && p === savedCreds.password);
+
+      if (validUser && validPass) {
+        sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+        renderAdmin();
+      } else {
+        Swal.fire({
+          icon: 'error',
+          title: 'ເຂົ້າສູ່ລະບົບບໍ່ສຳເລັດ',
+          text: 'ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານແອັດມິນບໍ່ຖືກຕ້ອງ'
+        });
       }
+    }
 
       const pendingOrders = state.orders.filter(o => o.status === 'pending').length;
       const pendingTopups = state.topupRequests.filter(t => t.status === 'pending').length;
