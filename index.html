@@ -128,7 +128,13 @@
       activeTab = tab;
       renderApp();
     }
-
+// ເພີ່ມຟັງຊັນນີ້ໄວ້ໃນ <script> ຂອງ index.html
+    function renderProductIcon(imgVal, sizeClass = 'w-12 h-12 text-2xl', bgClass = 'bg-white/10') {
+      if (imgVal && imgVal.startsWith('data:image')) {
+        return `<img src="${imgVal}" alt="icon" class="${sizeClass} object-cover rounded-2xl shadow-md" />`;
+      }
+      return `<div class="${sizeClass} rounded-2xl ${bgClass} flex items-center justify-center">${imgVal || '🎁'}</div>`;
+    }
     // Auth Modal for Customer / Agent
     function openAuthModal(mode = 'login') {
       openModal(`
