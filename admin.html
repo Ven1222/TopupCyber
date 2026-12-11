@@ -309,6 +309,34 @@
       Swal.fire({ icon: ok ? 'success' : 'info', title: ok ? `ເຕີມເຄຣດິດ ${formatLAK(t.amount)} ສຳເລັດ!` : 'ປະຕິເສດລາຍການແລ້ວ', timer: 1400, showConfirmButton: false });
     }
 
+    // Helper: ຫຍໍ້ຂະໜາດຮູບໄອຄອນສິນຄ້າອັດຕະໂນມັດ (160x160px) ເພື່ອໃຫ້ໂຫຼດໄວ ແລະ ບໍ່ເປືອງພື້ນທີ່
+    function resizeIconImage(file, callback) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const max = 160;
+          let w = img.width, h = img.height;
+          if (w > h) { if (w > max) { h = Math.round(h * max / w); w = max; } }
+          else { if (h > max) { w = Math.round(w * max / h); h = max; } }
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          callback(canvas.toDataURL('image/png', 0.9));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Helper: ສະແດງຮູບໄອຄອນ ຫຼື Emoji
+    function renderProductIcon(imgVal, sizeClass = 'w-12 h-12 text-2xl') {
+      if (imgVal && imgVal.startsWith('data:image')) {
+        return `<img src="${imgVal}" alt="icon" class="${sizeClass} object-cover rounded-xl shadow" />`;
+      }
+      return `<div class="${sizeClass} rounded-xl bg-white/10 flex items-center justify-center">${imgVal || '🎁'}</div>`;
+    }
+
     // 3. Products & Stock
     function renderProducts() {
       return `
@@ -319,16 +347,22 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           ${state.products.map(p => `
             <div class="glass rounded-2xl p-4 flex flex-col justify-between gap-3">
-              <div class="flex items-start justify-between">
+              <div class="flex items-start justify-between gap-2">
                 <div class="flex items-center gap-3">
-                  <span class="text-3xl">${p.image}</span>
+                  <div class="relative group cursor-pointer" onclick="openEditIconModal('${p.id}')" title="ກົດເພື່ອປ່ຽນຮູບໄອຄອນ">
+                    ${renderProductIcon(p.image, 'w-14 h-14 text-3xl')}
+                    <span class="absolute -bottom-1 -right-1 bg-indigo-600 text-white text-[10px] px-1.5 py-0.5 rounded-full shadow">📷</span>
+                  </div>
                   <div>
                     <div class="text-xs text-cyan-400 font-semibold">${p.category} (${p.type==='app'?'ແອັບສະຕ໋ອກ':'ເຕີມເກມ'})</div>
                     <div class="font-bold text-white">${p.name}</div>
                     <div class="text-xs text-slate-300 mt-1">ລູກຄ້າ: <strong>${formatLAK(p.retailPrice)}</strong> | ຕົວແທນ: <strong class="text-amber-400">${formatLAK(p.agentPrice)}</strong></div>
                   </div>
                 </div>
-                ${p.type==='app' ? `<span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${p.stock.length>0?'bg-emerald-500/20 text-emerald-300':'bg-rose-500/20 text-rose-300'}">ສະຕ໋ອກ: ${p.stock.length}</span>` : ''}
+                <div class="flex flex-col items-end gap-1.5">
+                  ${p.type==='app' ? `<span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${p.stock.length>0?'bg-emerald-500/20 text-emerald-300':'bg-rose-500/20 text-rose-300'}">ສະຕ໋ອກ: ${p.stock.length}</span>` : ''}
+                  <button onclick="deleteProduct('${p.id}')" class="text-[11px] text-rose-400 hover:underline">ລຶບສິນຄ້າ</button>
+                </div>
               </div>
               ${p.type === 'app' ? `
                 <div class="bg-cyber-950/90 rounded-xl p-3 border border-white/10">
@@ -349,64 +383,134 @@
       `;
     }
 
-    function openBulkStockModal(pid) {
-      const p = state.products.find(x => x.id === pid);
-      openModal(`
-        <div class="flex justify-between pb-3 border-b border-white/10"><h3 class="font-bold text-white">ເຕີມສະຕ໋ອກ: ${p.name}</h3><button onclick="closeModal()" class="text-slate-400">✕</button></div>
-        <div class="my-4">
-          <label class="block text-xs text-slate-300 mb-1.5">ວາງບັນຊີ/ລະຫັດ/ລິ້ງເຊີນ (1 ແຖວ = 1 ຊິ້ນ)</label>
-          <textarea id="bulk-stock-txt" rows="6" placeholder="Email: a@mail.com | Pass: 1234&#10;Email: b@mail.com | Pass: 5678" class="w-full bg-cyber-950 border border-cyan-500/40 rounded-xl p-3 text-xs font-mono text-cyan-200"></textarea>
-        </div>
-        <button onclick="saveBulkStock('${p.id}')" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold">ບັນທຶກເຂົ້າສະຕ໋ອກ</button>
-      `);
-    }
-
-    function saveBulkStock(pid) {
-      const p = state.products.find(x => x.id === pid);
-      const lines = (document.getElementById('bulk-stock-txt')?.value || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      if (!lines.length) return;
-      p.stock.push(...lines);
-      closeModal(); saveState();
-      Swal.fire({ icon: 'success', title: `ເພີ່ມສະຕ໋ອກ +${lines.length} ລາຍການ!`, timer: 1300, showConfirmButton: false });
-    }
-
-    function removeStock(pid, idx) {
-      const p = state.products.find(x => x.id === pid);
-      p.stock.splice(idx, 1); saveState();
-    }
+    let uploadedNewProdIcon = '';
 
     function openAddProductModal() {
+      uploadedNewProdIcon = '';
       openModal(`
         <div class="flex justify-between pb-3 border-b border-white/10"><h3 class="font-bold text-white">ເພີ່ມສິນຄ້າໃໝ່</h3><button onclick="closeModal()" class="text-slate-400">✕</button></div>
         <div class="my-4 space-y-3 text-xs">
-          <select id="np-type" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2.5 text-white">
-            <option value="app">📱 ແອັບພຣີມ້ຽມ (ຕັດສະຕ໋ອກອັດຕະໂນມັດ)</option>
-            <option value="game">🎮 ເຕີມເກມ (ປ້ອນ UID)</option>
-          </select>
-          <div class="grid grid-cols-2 gap-2">
-            <input id="np-cat" placeholder="ໝວດໝູ່ (ເຊັ່ນ: Spotify)" class="bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
-            <input id="np-icon" value="🎁" class="bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">ປະເພດສິນຄ້າ</label>
+            <select id="np-type" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2.5 text-white">
+              <option value="app">📱 ແອັບພຣີມ້ຽມ (ຕັດສະຕ໋ອກອັດຕະໂນມັດ)</option>
+              <option value="game">🎮 ເຕີມເກມ (ປ້ອນ UID)</option>
+            </select>
           </div>
-          <input id="np-name" placeholder="ຊື່ສິນຄ້າ (ເຊັ່ນ: Spotify 1 ເດືອນ)" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+
+          <div class="bg-white/5 p-3 rounded-xl border border-white/10 space-y-2">
+            <label class="block text-slate-300 font-semibold">🖼️ ໄອຄອນສິນຄ້າ (ອັບໂຫຼດຮູບ ຫຼື ໃສ່ Emoji)</label>
+            <div class="flex items-center gap-3">
+              <div id="np-icon-preview" class="w-14 h-14 rounded-xl bg-cyber-900 border border-white/15 flex items-center justify-center text-2xl overflow-hidden shrink-0">🎁</div>
+              <div class="flex-1 space-y-2">
+                <input type="file" accept="image/*" onchange="previewNewProdIcon(event)"
+                  class="w-full text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white file:font-bold" />
+                <input id="np-icon-emoji" oninput="updateEmojiPreview(this.value)" placeholder="ຫຼື ພິມ Emoji ເຊັ່ນ: 🎮 🎬 💎"
+                  class="w-full bg-cyber-900 border border-white/15 rounded-lg px-2.5 py-1.5 text-white" />
+              </div>
+            </div>
+          </div>
+
           <div class="grid grid-cols-2 gap-2">
-            <input id="np-retail" type="number" placeholder="ລາຄາລູກຄ້າ (₭)" class="bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
-            <input id="np-agent" type="number" placeholder="ລາຄາຕົວແທນ (₭)" class="bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">ໝວດໝູ່ / ຊື່ເກມ</label>
+              <input id="np-cat" placeholder="ເຊັ່ນ: Spotify / RoV" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">ຊື່ແພັກເກັດສິນຄ້າ</label>
+              <input id="np-name" placeholder="ເຊັ່ນ: 1 ເດືອນ / 100 ຄູປອງ" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">ລາຄາລູກຄ້າທົ່ວໄປ (₭)</label>
+              <input id="np-retail" type="number" placeholder="45000" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">ລາຄາຕົວແທນ VIP (₭)</label>
+              <input id="np-agent" type="number" placeholder="35000" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+            </div>
           </div>
         </div>
-        <button onclick="createProduct()" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">ບັນທຶກສິນຄ້າ</button>
+        <button onclick="createProduct()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs">ບັນທຶກສິນຄ້າ</button>
       `);
+    }
+
+    function previewNewProdIcon(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      resizeIconImage(file, (base64) => {
+        uploadedNewProdIcon = base64;
+        const box = document.getElementById('np-icon-preview');
+        if (box) box.innerHTML = `<img src="${base64}" class="w-full h-full object-cover" />`;
+      });
+    }
+
+    function updateEmojiPreview(val) {
+      if (!val.trim()) return;
+      uploadedNewProdIcon = '';
+      const box = document.getElementById('np-icon-preview');
+      if (box) box.innerHTML = val.trim();
     }
 
     function createProduct() {
       const type = document.getElementById('np-type').value;
       const category = document.getElementById('np-cat').value.trim();
-      const image = document.getElementById('np-icon').value.trim() || '🎁';
+      const emojiVal = document.getElementById('np-icon-emoji').value.trim();
+      const image = uploadedNewProdIcon || emojiVal || '🎁';
       const name = document.getElementById('np-name').value.trim();
       const retailPrice = Number(document.getElementById('np-retail').value || 0);
       const agentPrice = Number(document.getElementById('np-agent').value || 0);
       if (!category || !name || retailPrice <= 0 || agentPrice <= 0) return Swal.fire({ icon: 'error', title: 'ປ້ອນຂໍ້ມູນໃຫ້ຄົບ!' });
       state.products.unshift({ id: 'p_' + Date.now(), type, category, name, image, color: 'from-indigo-600 to-purple-800', retailPrice, agentPrice, requiresUid: type === 'game', uidPlaceholder: 'ປ້ອນ UID ຜູ້ຫຼິ້ນ', stock: [] });
       closeModal(); saveState();
+      Swal.fire({ icon: 'success', title: 'ເພີ່ມສິນຄ້າສຳເລັດ!', timer: 1200, showConfirmButton: false });
+    }
+
+    // ແກ້ໄຂຮູບໄອຄອນຂອງສິນຄ້າທີ່ມີຢູ່ແລ້ວ
+    function openEditIconModal(pid) {
+      const p = state.products.find(x => x.id === pid);
+      if (!p) return;
+      openModal(`
+        <div class="flex justify-between pb-3 border-b border-white/10"><h3 class="font-bold text-white">ປ່ຽນໄອຄອນ: ${p.name}</h3><button onclick="closeModal()" class="text-slate-400">✕</button></div>
+        <div class="my-4 space-y-4 text-xs">
+          <div class="flex justify-center">${renderProductIcon(p.image, 'w-20 h-20 text-4xl')}</div>
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">ອັບໂຫຼດຮູບໄອຄອນໃໝ່ (PNG / JPG / WebP)</label>
+            <input type="file" accept="image/*" onchange="saveEditedProductIcon('${p.id}', event)"
+              class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-slate-300 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white file:font-bold" />
+          </div>
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">ຫຼື ປ່ຽນເປັນ Emoji</label>
+            <div class="flex gap-2">
+              <input id="edit-emoji-input" placeholder="ເຊັ່ນ: 🎮 💎 🎬" class="flex-1 bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+              <button onclick="saveEditedProductEmoji('${p.id}')" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold">ບັນທຶກ</button>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveEditedProductIcon(pid, e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      resizeIconImage(file, (base64) => {
+        const p = state.products.find(x => x.id === pid);
+        if (p) { p.image = base64; closeModal(); saveState(); Swal.fire({ icon: 'success', title: 'ອັບເດດຮູບໄອຄອນແລ້ວ!', timer: 1200, showConfirmButton: false }); }
+      });
+    }
+
+    function saveEditedProductEmoji(pid) {
+      const val = document.getElementById('edit-emoji-input').value.trim();
+      if (!val) return;
+      const p = state.products.find(x => x.id === pid);
+      if (p) { p.image = val; closeModal(); saveState(); }
+    }
+
+    function deleteProduct(pid) {
+      state.products = state.products.filter(x => x.id !== pid);
+      saveState();
     }
 
     // 4. Agents
