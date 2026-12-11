@@ -78,10 +78,7 @@
       const init = {
         adminCredentials: { username: 'admin', password: '123' },
         paymentSettings: { bankName: 'BCEL ONE PAY', accountName: 'CYBERTOPUP LAO CO.,LTD', accountNumber: '010-12-00-01928374', qrImage: '' },
-        users: [
-          { id: 'u_customer', name: 'ທ້າວ ສົມຊາຍ', phone: '02055551111', password: '123', role: 'customer', agentStatus: 'none', balance: 150000, totalSaved: 0 },
-          { id: 'u_agent', name: 'ຮ້ານ ນາງ ແກ້ວ', phone: '02077778888', password: '123', role: 'agent', agentStatus: 'approved', agentShopName: 'Kaew Game Store', balance: 1250000, totalSaved: 345000 }
-        ],
+        
         products: [
           { id: 'p_mlbb_86', type: 'game', category: 'Mobile Legends', name: '86 Diamonds (MLBB)', image: '💎', color: 'from-blue-600 to-indigo-700', retailPrice: 38000, agentPrice: 33000, requiresUid: true, uidPlaceholder: 'ປ້ອນ User ID (Zone ID)', stock: [] },
           { id: 'p_netflix_1m', type: 'app', category: 'Netflix 4K', name: 'Netflix UHD 4K (1 ຈໍ / 30 ວັນ)', image: '🎬', color: 'from-rose-600 to-red-900', retailPrice: 65000, agentPrice: 48000, requiresUid: false, stock: ['Email: nf01@cyberlao.com | Pass: NF8821'] }
@@ -160,9 +157,7 @@
             </div>
             <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 text-white font-extrabold text-sm">ເຂົ້າສູ່ລະບົບ</button>
             <div class="text-[11px] text-slate-400 bg-white/5 p-2.5 rounded-xl">
-              <div>• ບັນຊີລູກຄ້າທົດລອງ: <code class="text-cyan-300">02055551111</code> / ລະຫັດ: <code class="text-cyan-300">123</code></div>
-              <div>• ບັນຊີຕົວແທນ VIP: <code class="text-amber-300">02077778888</code> / ລະຫັດ: <code class="text-amber-300">123</code></div>
-            </div>
+             
           </form>
         ` : `
           <form onsubmit="handleClientRegister(event)" class="space-y-3 text-xs">
