@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="lo" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Admin Control Panel - CyberTopup LAO</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', '"Noto Sans Lao"', 'sans-serif'] },
+          colors: {
+            cyber: { 950: '#060913', 900: '#0b1120', 800: '#131c31', 700: '#1e293b' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #060913; color: #f8fafc; font-family: 'Plus Jakarta Sans', 'Noto Sans Lao', sans-serif; }
+    .glass { background: rgba(19, 28, 49, 0.78); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .swal2-popup { background: #131c31 !important; color: #f8fafc !important; border: 1px solid rgba(244, 63, 94, 0.3) !important; border-radius: 1.25rem !important; font-family: 'Plus Jakarta Sans', 'Noto Sans Lao', sans-serif !important; }
+    .swal2-title, .swal2-html-container { color: #f8fafc !important; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <div id="admin-root" class="flex-1 flex flex-col"></div>
+
+  <div id="modal-backdrop" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div id="modal-content" class="glass border border-white/15 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'cybertopup_lao_v3_data';
+    const ADMIN_SESSION_KEY = 'cybertopup_admin_logged_in';
+
+    const DEFAULT_STATE = {
+      adminCredentials: { username: 'admin', password: '123' },
+      paymentSettings: {
+        bankName: 'BCEL ONE PAY',
+        accountName: 'CYBERTOPUP LAO CO.,LTD',
+        accountNumber: '010-12-00-01928374',
+        qrImage: '' // Base64 image data
+      },
+      users: [
+        { id: 'u_customer', name: 'ທ້າວ ສົມຊາຍ', phone: '02055551111', password: '123', role: 'customer', agentStatus: 'none', balance: 150000, totalSaved: 0 },
+        { id: 'u_agent', name: 'ຮ້ານ ນາງ ແກ້ວ', phone: '02077778888', password: '123', role: 'agent', agentStatus: 'approved', agentShopName: 'Kaew Game Store', balance: 1250000, totalSaved: 345000 },
+        { id: 'u_pending', name: 'ທ້າວ ບຸນມີ', phone: '02099992222', password: '123', role: 'customer', agentStatus: 'pending', agentShopName: 'Bounmee Game Shop', agentNote: 'ຂາຍຜ່ານ TikTok 5,000+ ຜູ້ຕິດຕາມ', balance: 80000, totalSaved: 0 }
+      ],
+      products: [
+        { id: 'p_mlbb_86', type: 'game', category: 'Mobile Legends', name: '86 Diamonds (MLBB)', image: '💎', color: 'from-blue-600 to-indigo-700', retailPrice: 38000, agentPrice: 33000, requiresUid: true, uidPlaceholder: 'ປ້ອນ User ID (Zone ID)', stock: [] },
+        { id: 'p_ff_310', type: 'game', category: 'Free Fire', name: '310 Diamonds (FF)', image: '🔥', color: 'from-orange-600 to-red-700', retailPrice: 65000, agentPrice: 58000, requiresUid: true, uidPlaceholder: 'ປ້ອນ Player ID Free Fire', stock: [] },
+        { id: 'p_pubg_325', type: 'game', category: 'PUBG Mobile', name: '325 UC (Global)', image: '🪖', color: 'from-amber-600 to-yellow-700', retailPrice: 108000, agentPrice: 96000, requiresUid: true, uidPlaceholder: 'ປ້ອນ Character ID', stock: [] },
+        { id: 'p_netflix_1m', type: 'app', category: 'Netflix 4K', name: 'Netflix UHD 4K (1 ຈໍ / 30 ວັນ)', image: '🎬', color: 'from-rose-600 to-red-900', retailPrice: 65000, agentPrice: 48000, requiresUid: false, stock: ['Email: nf01@cyberlao.com | Pass: NF8821 | Profile: 1 (PIN: 1111)', 'Email: nf02@cyberlao.com | Pass: NF9932 | Profile: 2 (PIN: 2222)'] },
+        { id: 'p_yt_1m', type: 'app', category: 'YouTube Premium', name: 'YouTube Premium 1 ເດືອນ (ບໍ່ມີໂຄສະນາ)', image: '▶️', color: 'from-red-600 to-rose-800', retailPrice: 35000, agentPrice: 22000, requiresUid: false, stock: ['Invite Link: https://youtube.com/premium/family/inv88291a', 'Email: yt_vip04@cyberlao.com | Pass: Yt@2026'] },
+        { id: 'p_canva_1y', type: 'app', category: 'Canva Pro', name: 'Canva Pro ທີມການສຶກສາ/ທຸລະກິດ (1 ປີ)', image: '🎨', color: 'from-cyan-500 to-blue-700', retailPrice: 59000, agentPrice: 35000, requiresUid: false, stock: ['Invite Link: https://canva.com/brand/join?token=LAO99182'] }
+      ],
+      orders: [
+        { id: 'ORD-1001', userId: 'u_agent', userName: 'ຮ້ານ ນາງ ແກ້ວ', productName: '325 UC (Global)', productType: 'game', pricePaid: 96000, savedAmount: 12000, uid: '88472910 (2045)', deliveredAccount: '', status: 'pending', createdAt: '2026-12-11 13:40' }
+      ],
+      topupRequests: [
+        { id: 'TOP-501', userId: 'u_customer', userName: 'ທ້າວ ສົມຊາຍ', amount: 100000, bank: 'BCEL One', refCode: 'BCEL-992817', status: 'pending', createdAt: '2026-12-11 14:05' }
+      ]
+    };
+
+    let state = loadState();
+    let adminSubTab = 'orders';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.users)) {
+            if (!parsed.adminCredentials) parsed.adminCredentials = DEFAULT_STATE.adminCredentials;
+            if (!parsed.paymentSettings) parsed.paymentSettings = DEFAULT_STATE.paymentSettings;
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      const init = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
+      return init;
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAdmin();
+    }
+
+    function formatLAK(num) { return Number(num || 0).toLocaleString('en-US') + ' ₭'; }
+    function openModal(html) { document.getElementById('modal-content').innerHTML = html; document.getElementById('modal-backdrop').classList.remove('hidden'); }
+    function closeModal() { document.getElementById('modal-backdrop').classList.add('hidden'); }
+
+    function isAdminLoggedIn() {
+      return sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('admin-user').value.trim();
+      const p = document.getElementById('admin-pass').value.trim();
+      if (u === state.adminCredentials.username && p === state.adminCredentials.password) {
+        sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+        renderAdmin();
+      } else {
+        Swal.fire({ icon: 'error', title: 'ເຂົ້າສູ່ລະບົບບໍ່ສຳເລັດ', text: 'ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານແອັດມິນບໍ່ຖືກຕ້ອງ' });
+      }
+    }
+
+    function adminLogout() {
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      renderAdmin();
+    }
+
+    function renderAdmin() {
+      const root = document.getElementById('admin-root');
+      if (!isAdminLoggedIn()) {
+        root.innerHTML = `
+          <div class="flex-1 flex items-center justify-center p-4">
+            <div class="glass rounded-3xl p-8 max-w-md w-full border border-rose-500/30 shadow-2xl">
+              <div class="text-center mb-6">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-rose-500 to-indigo-600 flex items-center justify-center text-3xl mx-auto shadow-lg shadow-rose-500/30 mb-3">🛡️</div>
+                <h1 class="text-2xl font-extrabold text-white">Admin Portal</h1>
+                <p class="text-xs text-slate-400 mt-1">ລະບົບຈັດການຫຼັງບ້ານ CyberTopup LAO (ສະເພາະຜູ້ດູແລລະບົບ)</p>
+              </div>
+              <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">ຊື່ຜູ້ໃຊ້ (Username)</label>
+                  <input type="text" id="admin-user" required placeholder="admin"
+                    class="w-full bg-cyber-900 border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-rose-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">ລະຫັດຜ່ານ (Password)</label>
+                  <input type="password" id="admin-pass" required placeholder="•••"
+                    class="w-full bg-cyber-900 border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-rose-500" />
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-rose-600 to-indigo-600 hover:opacity-95 text-white font-extrabold text-sm shadow-lg transition">
+                  ເຂົ້າສູ່ລະບົບຫຼັງບ້ານ
+                </button>
+              </form>
+              <div class="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
+                <span>ຄ່າເລີ່ມຕົ້ນ: <code class="text-rose-300">admin</code> / <code class="text-rose-300">123</code></span>
+                <a href="./index.html" class="text-cyan-400 hover:underline">← ກັບໄປໜ້າຮ້ານ</a>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const pendingOrders = state.orders.filter(o => o.status === 'pending').length;
+      const pendingTopups = state.topupRequests.filter(t => t.status === 'pending').length;
+      const pendingAgents = state.users.filter(u => u.agentStatus === 'pending' && u.role !== 'agent').length;
+      const totalRevenue = state.orders.filter(o => o.status === 'completed').reduce((s, o) => s + o.pricePaid, 0);
+
+      root.innerHTML = `
+        <header class="sticky top-0 z-40 glass border-b border-white/10">
+          <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-indigo-600 flex items-center justify-center text-xl">🛡️</div>
+              <div>
+                <h1 class="font-extrabold text-base sm:text-lg text-white">CyberTopup <span class="text-rose-400">ADMIN</span></h1>
+                <p class="text-[11px] text-slate-400">ລະບົບຈັດການເຄຣດິດ, ສະຕ໋ອກ, QR Code ແລະ ອະນຸມັດ</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <a href="./index.html" target="_blank" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-cyan-300">🛍️ ເປີດໜ້າຮ້ານ</a>
+              <button onclick="adminLogout()" class="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-bold">ອອກຈາກລະບົບ</button>
+            </div>
+          </div>
+        </header>
+
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="glass rounded-2xl p-4 border-l-4 border-emerald-500">
+              <div class="text-xs text-slate-400">ຍອດຂາຍສຳເລັດ</div>
+              <div class="text-xl font-extrabold text-emerald-400 mt-1">${formatLAK(totalRevenue)}</div>
+            </div>
+            <div class="glass rounded-2xl p-4 border-l-4 border-cyan-500">
+              <div class="text-xs text-slate-400">ອໍເດີ້ເຕີມເກມລໍຖ້າ</div>
+              <div class="text-xl font-extrabold text-cyan-400 mt-1">${pendingOrders} ລາຍການ</div>
+            </div>
+            <div class="glass rounded-2xl p-4 border-l-4 border-indigo-500">
+              <div class="text-xs text-slate-400">ແຈ້ງເຕີມເງິນລໍຖ້າ</div>
+              <div class="text-xl font-extrabold text-indigo-400 mt-1">${pendingTopups} ລາຍການ</div>
+            </div>
+            <div class="glass rounded-2xl p-4 border-l-4 border-amber-500">
+              <div class="text-xs text-slate-400">ຕົວແທນລໍຖ້າອະນຸມັດ</div>
+              <div class="text-xl font-extrabold text-amber-400 mt-1">${pendingAgents} ຄົນ</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 overflow-x-auto pb-2 mb-6 border-b border-white/10">
+            ${renderTab('orders', '🎮 ອໍເດີ້ເຕີມເກມ', pendingOrders)}
+            ${renderTab('topups', '💰 ອະນຸມັດເຕີມເຄຣດິດ', pendingTopups)}
+            ${renderTab('products', '📦 ສິນຄ້າ & ເຕີມສະຕ໋ອກ', 0)}
+            ${renderTab('agents', '👑 ອະນຸມັດຕົວແທນ VIP', pendingAgents)}
+            ${renderTab('users', '👥 ສະມາຊິກ & ເຕີມເຄຣດິດເອງ', 0)}
+            ${renderTab('settings', '⚙️ ອັບໂຫຼດ QR Code & ຕັ້ງຄ່າ', 0)}
+          </div>
+
+          ${adminSubTab === 'orders' ? renderOrders() : ''}
+          ${adminSubTab === 'topups' ? renderTopups() : ''}
+          ${adminSubTab === 'products' ? renderProducts() : ''}
+          ${adminSubTab === 'agents' ? renderAgents() : ''}
+          ${adminSubTab === 'users' ? renderUsers() : ''}
+          ${adminSubTab === 'settings' ? renderSettings() : ''}
+        </main>
+      `;
+    }
+
+    function renderTab(id, label, badge) {
+      const active = adminSubTab === id;
+      return `
+        <button onclick="adminSubTab='${id}'; renderAdmin()"
+          class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap flex items-center gap-2 transition ${active ? 'bg-rose-600 text-white shadow-lg' : 'glass text-slate-300 hover:bg-white/10'}">
+          <span>${label}</span>
+          ${badge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-950 font-extrabold">${badge}</span>` : ''}
+        </button>
+      `;
+    }
+
+    // 1. Orders
+    function renderOrders() {
+      if (state.orders.length === 0) return `<div class="glass rounded-2xl p-8 text-center text-slate-400 text-sm">ຍັງບໍ່ມີລາຍການສັ່ງຊື້</div>`;
+      return `<div class="space-y-3">${state.orders.map(o => `
+        <div class="glass rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs font-bold text-cyan-400">${o.id}</span>
+              <span class="text-xs text-slate-400">• ${o.createdAt}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${o.status==='completed'?'bg-emerald-500/20 text-emerald-300':o.status==='pending'?'bg-amber-500/20 text-amber-300':'bg-rose-500/20 text-rose-300'}">
+                ${o.status==='completed'?'ສຳເລັດ':o.status==='pending'?'ລໍຖ້າເຕີມເກມ':'ຍົກເລີກ'}
+              </span>
+            </div>
+            <div class="font-bold text-white mt-1">${o.productName} — <span class="text-emerald-400">${formatLAK(o.pricePaid)}</span></div>
+            <div class="text-xs text-slate-300">ຜູ້ສັ່ງ: ${o.userName}</div>
+            ${o.productType === 'game' ? `<div class="text-xs text-amber-300 font-mono mt-1 bg-black/30 inline-block px-2.5 py-1 rounded">UID: ${o.uid}</div>` : ''}
+          </div>
+          ${o.status === 'pending' ? `
+            <div class="flex gap-2">
+              <button onclick="completeOrder('${o.id}')" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">✓ ຢືນຢັນເຕີມສຳເລັດ</button>
+              <button onclick="cancelOrder('${o.id}')" class="px-3 py-2 rounded-xl bg-rose-500/20 text-rose-300 font-bold text-xs">ຍົກເລີກ & ຄືນເງິນ</button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('')}</div>`;
+    }
+
+    function completeOrder(id) {
+      const o = state.orders.find(x => x.id === id);
+      if (o) { o.status = 'completed'; saveState(); Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'ຢືນຢັນອໍເດີ້ສຳເລັດ!', showConfirmButton: false, timer: 1300 }); }
+    }
+
+    function cancelOrder(id) {
+      const o = state.orders.find(x => x.id === id);
+      if (o && o.status === 'pending') {
+        o.status = 'cancelled';
+        const u = state.users.find(x => x.id === o.userId);
+        if (u) u.balance += o.pricePaid;
+        saveState();
+        Swal.fire({ icon: 'info', title: 'ຍົກເລີກ ແລະ ຄືນເຄຣດິດໃຫ້ລູກຄ້າແລ້ວ' });
+      }
+    }
+
+    // 2. Topups
+    function renderTopups() {
+      if (state.topupRequests.length === 0) return `<div class="glass rounded-2xl p-8 text-center text-slate-400 text-sm">ຍັງບໍ່ມີລາຍການແຈ້ງເຕີມເງິນ</div>`;
+      return `<div class="space-y-3">${state.topupRequests.map(t => `
+        <div class="glass rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs font-bold text-indigo-400">${t.id}</span>
+              <span class="text-xs text-slate-400">• ${t.createdAt}</span>
+            </div>
+            <div class="font-bold text-white text-base mt-0.5">${t.userName}</div>
+            <div class="text-sm text-emerald-400 font-extrabold">ຈຳນວນ: ${formatLAK(t.amount)} <span class="text-xs font-normal text-slate-300">(Ref: ${t.refCode})</span></div>
+          </div>
+          <div>
+            ${t.status === 'pending' ? `
+              <div class="flex gap-2">
+                <button onclick="approveTopup('${t.id}', true)" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">✓ ອະນຸມັດ & ເຕີມເຄຣດິດ</button>
+                <button onclick="approveTopup('${t.id}', false)" class="px-3 py-2 rounded-xl bg-rose-500/20 text-rose-300 font-bold text-xs">ປະຕິເສດ</button>
+              </div>
+            ` : `<span class="text-xs font-bold px-3 py-1 rounded-full ${t.status==='approved'?'bg-emerald-500/20 text-emerald-300':'bg-rose-500/20 text-rose-300'}">${t.status==='approved'?'ອະນຸມັດແລ້ວ':'ປະຕິເສດແລ້ວ'}</span>`}
+          </div>
+        </div>
+      `).join('')}</div>`;
+    }
+
+    function approveTopup(id, ok) {
+      const t = state.topupRequests.find(x => x.id === id);
+      if (!t || t.status !== 'pending') return;
+      t.status = ok ? 'approved' : 'rejected';
+      if (ok) {
+        const u = state.users.find(x => x.id === t.userId);
+        if (u) u.balance += t.amount;
+      }
+      saveState();
+      Swal.fire({ icon: ok ? 'success' : 'info', title: ok ? `ເຕີມເຄຣດິດ ${formatLAK(t.amount)} ສຳເລັດ!` : 'ປະຕິເສດລາຍການແລ້ວ', timer: 1400, showConfirmButton: false });
+    }
+
+    // 3. Products & Stock
+    function renderProducts() {
+      return `
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="font-bold text-base text-white">ຈັດການສິນຄ້າ & ເຕີມສະຕ໋ອກ</h3>
+          <button onclick="openAddProductModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs">+ ເພີ່ມສິນຄ້າໃໝ່</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${state.products.map(p => `
+            <div class="glass rounded-2xl p-4 flex flex-col justify-between gap-3">
+              <div class="flex items-start justify-between">
+                <div class="flex items-center gap-3">
+                  <span class="text-3xl">${p.image}</span>
+                  <div>
+                    <div class="text-xs text-cyan-400 font-semibold">${p.category} (${p.type==='app'?'ແອັບສະຕ໋ອກ':'ເຕີມເກມ'})</div>
+                    <div class="font-bold text-white">${p.name}</div>
+                    <div class="text-xs text-slate-300 mt-1">ລູກຄ້າ: <strong>${formatLAK(p.retailPrice)}</strong> | ຕົວແທນ: <strong class="text-amber-400">${formatLAK(p.agentPrice)}</strong></div>
+                  </div>
+                </div>
+                ${p.type==='app' ? `<span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${p.stock.length>0?'bg-emerald-500/20 text-emerald-300':'bg-rose-500/20 text-rose-300'}">ສະຕ໋ອກ: ${p.stock.length}</span>` : ''}
+              </div>
+              ${p.type === 'app' ? `
+                <div class="bg-cyber-950/90 rounded-xl p-3 border border-white/10">
+                  <div class="flex justify-between mb-2">
+                    <span class="text-[11px] font-bold text-slate-400">ລາຍການໃນສະຕ໋ອກ:</span>
+                    <button onclick="openBulkStockModal('${p.id}')" class="text-xs font-bold text-cyan-400 hover:underline">+ ເຕີມສະຕ໋ອກ</button>
+                  </div>
+                  ${p.stock.length === 0 ? `<div class="text-xs text-rose-400">ສະຕ໋ອກໝົດ! ກະລຸນາກົດເຕີມສະຕ໋ອກ</div>` : `
+                    <ul class="space-y-1 max-h-24 overflow-y-auto text-[11px] font-mono text-slate-300">
+                      ${p.stock.map((item, idx) => `<li class="flex justify-between bg-white/5 px-2 py-1 rounded"><span class="truncate pr-2">${item}</span><button onclick="removeStock('${p.id}', ${idx})" class="text-rose-400 shrink-0">ລຶບ</button></li>`).join('')}
+                    </ul>
+                  `}
+                </div>
+              ` : `<div class="text-xs text-slate-400 bg-white/5 rounded-xl p-2.5">ສິນຄ້າເຕີມເກມ UID (ບໍ່ໃຊ້ສະຕ໋ອກ)</div>`}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function openBulkStockModal(pid) {
+      const p = state.products.find(x => x.id === pid);
+      openModal(`
+        <div class="flex justify-between pb-3 border-b border-white/10"><h3 class="font-bold text-white">ເຕີມສະຕ໋ອກ: ${p.name}</h3><button onclick="closeModal()" class="text-slate-400">✕</button></div>
+        <div class="my-4">
+          <label class="block text-xs text-slate-300 mb-1.5">ວາງບັນຊີ/ລະຫັດ/ລິ້ງເຊີນ (1 ແຖວ = 1 ຊິ້ນ)</label>
+          <textarea id="bulk-stock-txt" rows="6" placeholder="Email: a@mail.com | Pass: 1234&#10;Email: b@mail.com | Pass: 5678" class="w-full bg-cyber-950 border border-cyan-500/40 rounded-xl p-3 text-xs font-mono text-cyan-200"></textarea>
+        </div>
+        <button onclick="saveBulkStock('${p.id}')" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold">ບັນທຶກເຂົ້າສະຕ໋ອກ</button>
+      `);
+    }
+
+    function saveBulkStock(pid) {
+      const p = state.products.find(x => x.id === pid);
+      const lines = (document.getElementById('bulk-stock-txt')?.value || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return;
+      p.stock.push(...lines);
+      closeModal(); saveState();
+      Swal.fire({ icon: 'success', title: `ເພີ່ມສະຕ໋ອກ +${lines.length} ລາຍການ!`, timer: 1300, showConfirmButton: false });
+    }
+
+    function removeStock(pid, idx) {
+      const p = state.products.find(x => x.id === pid);
+      p.stock.splice(idx, 1); saveState();
+    }
+
+    function openAddProductModal() {
+      openModal(`
+        <div class="flex justify-between pb-3 border-b border-white/10"><h3 class="font-bold text-white">ເພີ່ມສິນຄ້າໃໝ່</h3><button onclick="closeModal()" class="text-slate-400">✕</button></div>
+        <div class="my-4 space-y-3 text-xs">
+          <select id="np-type" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2.5 text-white">
+            <option value="app">📱 ແອັບພຣີມ້ຽມ (ຕັດສະຕ໋ອກອັດຕະໂນມັດ)</option>
+            <option value="game">🎮 ເຕີມເກມ (ປ້ອນ UID)</option>
+          </select>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="np-cat" placeholder="ໝວດໝູ່ (ເຊັ່ນ: Spotify)" class="bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+            <input id="np-icon" value="🎁" class="bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+          </div>
+          <input id="np-name" placeholder="ຊື່ສິນຄ້າ (ເຊັ່ນ: Spotify 1 ເດືອນ)" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="np-retail" type="number" placeholder="ລາຄາລູກຄ້າ (₭)" class="bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+            <input id="np-agent" type="number" placeholder="ລາຄາຕົວແທນ (₭)" class="bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-white" />
+          </div>
+        </div>
+        <button onclick="createProduct()" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">ບັນທຶກສິນຄ້າ</button>
+      `);
+    }
+
+    function createProduct() {
+      const type = document.getElementById('np-type').value;
+      const category = document.getElementById('np-cat').value.trim();
+      const image = document.getElementById('np-icon').value.trim() || '🎁';
+      const name = document.getElementById('np-name').value.trim();
+      const retailPrice = Number(document.getElementById('np-retail').value || 0);
+      const agentPrice = Number(document.getElementById('np-agent').value || 0);
+      if (!category || !name || retailPrice <= 0 || agentPrice <= 0) return Swal.fire({ icon: 'error', title: 'ປ້ອນຂໍ້ມູນໃຫ້ຄົບ!' });
+      state.products.unshift({ id: 'p_' + Date.now(), type, category, name, image, color: 'from-indigo-600 to-purple-800', retailPrice, agentPrice, requiresUid: type === 'game', uidPlaceholder: 'ປ້ອນ UID ຜູ້ຫຼິ້ນ', stock: [] });
+      closeModal(); saveState();
+    }
+
+    // 4. Agents
+    function renderAgents() {
+      const list = state.users.filter(u => u.agentStatus === 'pending' || u.role === 'agent');
+      if (!list.length) return `<div class="glass rounded-2xl p-8 text-center text-slate-400 text-sm">ຍັງບໍ່ມີລາຍການຕົວແທນ</div>`;
+      return `<div class="space-y-3">${list.map(u => `
+        <div class="glass rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-white">${u.name}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${u.role==='agent'?'bg-amber-500/20 text-amber-300':'bg-cyan-500/20 text-cyan-300'}">${u.role==='agent'?'ຕົວແທນ VIP':'ລໍຖ້າອະນຸມັດ'}</span>
+            </div>
+            <div class="text-xs text-slate-300 mt-1">ຮ້ານ: <strong class="text-amber-300">${u.agentShopName || '-'}</strong> • ເບີ: ${u.phone}</div>
+            ${u.agentNote ? `<div class="text-xs text-slate-400">ໝາຍເຫດ: ${u.agentNote}</div>` : ''}
+          </div>
+          <div class="flex gap-2">
+            ${u.role !== 'agent'
+              ? `<button onclick="setAgent('${u.id}', true)" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs">👑 ອະນຸມັດຕົວແທນ</button>
+                 <button onclick="setAgent('${u.id}', false)" class="px-3 py-2 rounded-xl bg-rose-500/20 text-rose-300 font-bold text-xs">ປະຕິເສດ</button>`
+              : `<button onclick="setAgent('${u.id}', false)" class="px-3 py-2 rounded-xl bg-white/5 text-slate-300 text-xs">ປົດສະຖານະຕົວແທນ</button>`}
+          </div>
+        </div>
+      `).join('')}</div>`;
+    }
+
+    function setAgent(uid, ok) {
+      const u = state.users.find(x => x.id === uid);
+      if (!u) return;
+      u.role = ok ? 'agent' : 'customer';
+      u.agentStatus = ok ? 'approved' : 'none';
+      saveState();
+      Swal.fire({ icon: ok ? 'success' : 'info', title: ok ? 'ອະນຸມັດຕົວແທນ VIP ສຳເລັດ!' : 'ປັບເປັນລູກຄ້າທົ່ວໄປແລ້ວ', timer: 1300, showConfirmButton: false });
+    }
+
+    // 5. Users & Manual Credit Topup
+    function renderUsers() {
+      return `<div class="space-y-3">${state.users.map(u => `
+        <div class="glass rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-white">${u.name}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${u.role==='agent'?'bg-amber-500/20 text-amber-300':'bg-slate-700 text-slate-300'}">${u.role==='agent'?'ຕົວແທນ VIP':'ລູກຄ້າທົ່ວໄປ'}</span>
+            </div>
+            <div class="text-xs text-slate-400">ເບີໂທ: ${u.phone}</div>
+            <div class="text-sm font-extrabold text-emerald-400 mt-1">ເຄຣດິດຄົງເຫຼືອ: ${formatLAK(u.balance)}</div>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="adjustCredit('${u.id}', 100000)" class="px-3 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 font-bold text-xs">+100,000 ₭</button>
+            <button onclick="openCreditModal('${u.id}')" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs">ເຕີມ / ຫັກເຄຣດິດ</button>
+          </div>
+        </div>
+      `).join('')}</div>`;
+    }
+
+    function adjustCredit(uid, delta) {
+      const u = state.users.find(x => x.id === uid);
+      if (!u) return;
+      u.balance = Math.max(0, u.balance + delta);
+      saveState();
+      Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `ອັບເດດເຄຣດິດ ${u.name} ແລ້ວ`, showConfirmButton: false, timer: 1300 });
+    }
+
+    function openCreditModal(uid) {
+      const u = state.users.find(x => x.id === uid);
+      openModal(`
+        <div class="flex justify-between pb-3 border-b border-white/10"><h3 class="font-bold text-white">ປັບຍອດເຄຣດິດ: ${u.name}</h3><button onclick="closeModal()" class="text-slate-400">✕</button></div>
+        <div class="my-4 space-y-3 text-xs">
+          <div>ຍອດປັດຈຸບັນ: <strong class="text-emerald-400">${formatLAK(u.balance)}</strong></div>
+          <input id="credit-delta" type="number" placeholder="ປ້ອນຈຳນວນເງິນ (ເຊັ່ນ: 200000 ຫຼື -50000)" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white" />
+        </div>
+        <button onclick="const v=Number(document.getElementById('credit-delta').value||0); if(v!==0){adjustCredit('${u.id}', v); closeModal();}" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">ຢືນຢັນ</button>
+      `);
+    }
+
+    // 6. Settings: Upload QR Code & Change Admin Password
+    function renderSettings() {
+      const ps = state.paymentSettings;
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="glass rounded-2xl p-6 space-y-4">
+            <h3 class="font-bold text-lg text-white">📷 ອັບໂຫຼດຮູບ QR Code ຮັບເງິນ</h3>
+            <p class="text-xs text-slate-400">ຮູບ QR Code ນີ້ຈະໄປສະແດງຢູ່ໜ້າເຕີມເງິນຂອງລູກຄ້າ ແລະ ຕົວແທນທັນທີ</p>
+
+            <div class="bg-white rounded-2xl p-4 max-w-[240px] mx-auto text-center shadow-xl">
+              <div class="bg-red-600 text-white font-extrabold text-xs py-1 rounded-lg mb-2">${ps.bankName || 'BCEL ONE PAY'}</div>
+              ${ps.qrImage
+                ? `<img src="${ps.qrImage}" alt="QR Code" class="w-44 h-44 object-contain mx-auto rounded-lg" />`
+                : `<div class="w-44 h-44 mx-auto flex items-center justify-center bg-slate-100 text-slate-500 text-xs rounded-lg border border-dashed border-slate-400 p-2">ຍັງບໍ່ໄດ້ອັບໂຫຼດຮູບ QR<br/>(ກຳລັງໃຊ້ QR ຈຳລອງ)</div>`
+              }
+              <div class="text-slate-900 font-bold text-xs mt-2">${ps.accountName}</div>
+              <div class="text-slate-500 text-[11px]">${ps.accountNumber}</div>
+            </div>
+
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-300 mb-1">ເລືອກໄຟລ໌ຮູບ QR Code (PNG / JPG)</label>
+                <input type="file" accept="image/*" onchange="handleQrUpload(event)"
+                  class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2 text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white file:font-bold" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-300 mb-1">ຊື່ທະນາຄານ / ຫົວຂໍ້</label>
+                <input id="set-bank" value="${ps.bankName}" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2.5 text-white" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-300 mb-1">ຊື່ບັນຊີຮັບເງິນ</label>
+                <input id="set-acc-name" value="${ps.accountName}" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2.5 text-white" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-300 mb-1">ເລກບັນຊີ</label>
+                <input id="set-acc-num" value="${ps.accountNumber}" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2.5 text-white" />
+              </div>
+              <div class="flex gap-2">
+                <button onclick="savePaymentSettings()" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold">ບັນທຶກຂໍ້ມູນ QR Code</button>
+                ${ps.qrImage ? `<button onclick="removeQrImage()" class="px-3 py-2.5 rounded-xl bg-rose-500/20 text-rose-300 font-bold">ລຶບຮູບ QR</button>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="glass rounded-2xl p-6 space-y-4 h-fit">
+            <h3 class="font-bold text-lg text-white">🔐 ປ່ຽນລະຫັດຜ່ານ Admin</h3>
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-300 mb-1">Username ໃໝ່</label>
+                <input id="set-adm-user" value="${state.adminCredentials.username}" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2.5 text-white" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-300 mb-1">Password ໃໝ່</label>
+                <input id="set-adm-pass" type="password" value="${state.adminCredentials.password}" class="w-full bg-cyber-900 border border-white/15 rounded-xl px-3 py-2.5 text-white" />
+              </div>
+              <button onclick="saveAdminCreds()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold">ອັບເດດລະຫັດຜ່ານແອັດມິນ</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleQrUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        state.paymentSettings.qrImage = evt.target.result;
+        saveState();
+        Swal.fire({ icon: 'success', title: 'ອັບໂຫຼດຮູບ QR Code ສຳເລັດ!', timer: 1300, showConfirmButton: false });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeQrImage() {
+      state.paymentSettings.qrImage = '';
+      saveState();
+    }
+
+    function savePaymentSettings() {
+      state.paymentSettings.bankName = document.getElementById('set-bank').value.trim();
+      state.paymentSettings.accountName = document.getElementById('set-acc-name').value.trim();
+      state.paymentSettings.accountNumber = document.getElementById('set-acc-num').value.trim();
+      saveState();
+      Swal.fire({ icon: 'success', title: 'ບັນທຶກການຕັ້ງຄ່າ QR ແລ້ວ!', timer: 1200, showConfirmButton: false });
+    }
+
+    function saveAdminCreds() {
+      const u = document.getElementById('set-adm-user').value.trim();
+      const p = document.getElementById('set-adm-pass').value.trim();
+      if (!u || !p) return Swal.fire({ icon: 'error', title: 'ກະລຸນາປ້ອນໃຫ້ຄົບ' });
+      state.adminCredentials = { username: u, password: p };
+      saveState();
+      Swal.fire({ icon: 'success', title: 'ປ່ຽນລະຫັດຜ່ານ Admin ສຳເລັດ!', timer: 1300, showConfirmButton: false });
+    }
+
+    renderAdmin();
+  </script>
+</body>
+</html>
